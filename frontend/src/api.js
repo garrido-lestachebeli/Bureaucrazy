@@ -31,3 +31,7 @@ export function decide(gameId, decision) {
     body: JSON.stringify({ decision }),
   });
 }
+
+export function history(gameId) {
+  return request(`/api/games/${gameId}/history`);
+}

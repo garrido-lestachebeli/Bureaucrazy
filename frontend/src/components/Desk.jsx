@@ -1,16 +1,98 @@
-function RuleList({ title, sheets }) {
+import { useState } from "react";
+
+const SECTIONS = [
+  { id: "organizations", label: "Agencies" },
+  { id: "roles", label: "Positions" },
+];
+
+function RuleFolder({ folder }) {
+  const [section, setSection] = useState("organizations");
+  const [page, setPage] = useState(null);
+  const sheets = folder[section];
+  const sheet = page === null ? null : sheets[page];
+
+  function openSection(nextSection) {
+    setSection(nextSection);
+    setPage(null);
+  }
+
+  function turn(delta) {
+    if (page === null) {
+      if (delta > 0 && sheets.length > 0) {
+        setPage(0);
+      }
+      return;
+    }
+    const next = page + delta;
+    if (next < 0) {
+      setPage(null);
+      return;
+    }
+    if (next < sheets.length) {
+      setPage(next);
+    }
+  }
+
   return (
-    <section>
-      <h3>{title}</h3>
-      <ul className="rules">
-        {sheets.map((sheet) => (
-          <li key={sheet.name}>
-            <strong>{sheet.name}:</strong>{" "}
-            {sheet.rules.length === 0 ? "No requirement posted." : sheet.rules.join("; ")}
-          </li>
+    <article className="sheet rule-folder">
+      <p className="kicker">Rule folder</p>
+      <div className="folder-tabs" role="tablist">
+        {SECTIONS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={section === item.id}
+            className={section === item.id ? "folder-tab active" : "folder-tab"}
+            onClick={() => openSection(item.id)}
+          >
+            {item.label}
+          </button>
         ))}
-      </ul>
-    </section>
+      </div>
+      <div className="folder-page">
+        {sheet === null ? (
+          <>
+            <p className="kicker tight">Index</p>
+            <h2>{section === "organizations" ? "Agencies" : "Positions"}</h2>
+            <ol className="folder-index">
+              {sheets.map((entry, index) => (
+                <li key={entry.name}>
+                  <button type="button" onClick={() => setPage(index)}>
+                    <span className="index-name">{entry.name}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </>
+        ) : (
+          <>
+            <p className="kicker tight">{section === "organizations" ? "Agency" : "Position"}</p>
+            <h2>{sheet.name}</h2>
+            {sheet.rules.length === 0 ? (
+              <p className="empty">No requirement posted.</p>
+            ) : (
+              <ul className="rules">
+                {sheet.rules.map((rule) => (
+                  <li key={rule}>{rule}</li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </div>
+      <div className="page-turn">
+        <button className="turn-index" type="button" onClick={() => setPage(null)} disabled={page === null}>
+          Index
+        </button>
+        <button type="button" onClick={() => turn(-1)} disabled={page === null}>
+          Previous
+        </button>
+        <button type="button" onClick={() => turn(1)} disabled={page === sheets.length - 1}>
+          Next
+        </button>
+      </div>
+    </article>
   );
 }
 
@@ -26,7 +108,9 @@ export default function Desk({ game, caseFile, busy, error, onDecide, onLeave })
           <h1 className="brand">Bureaucrazy</h1>
         </div>
         <ul className="tally">
-          <li>Day {game.current_day}</li>
+          <li>
+            Day {game.current_day}
+          </li>
           <li>
             Request {requestNumber} of {game.cases_per_day}
           </li>
@@ -41,15 +125,12 @@ export default function Desk({ game, caseFile, busy, error, onDecide, onLeave })
           <p className="sentence">{caseFile.sentence}</p>
         </article>
         <div className="columns">
-          <article className="sheet">
-            <p className="kicker">Posted rules</p>
-            <RuleList title="Agencies" sheets={folder.organizations} />
-            <RuleList title="Positions" sheets={folder.roles} />
-          </article>
-          <article className="sheet">
-            <p className="kicker">Applicant file {caseFile.applicant.file_number}</p>
+          <RuleFolder key={caseFile.sentence} folder={folder} />
+          <article className="sheet file-sheet">
+            <p className="file-number">{caseFile.applicant.file_number}</p>
+            <p className="kicker">Applicant file</p>
             <h2>{caseFile.applicant.full_name}</h2>
-            <p>Age {caseFile.applicant.age}</p>
+            <p className="age">Age {caseFile.applicant.age}</p>
             <h3>Licenses</h3>
             {caseFile.applicant.certifications.length === 0 ? (
               <p className="empty">No licenses on file.</p>
@@ -67,7 +148,8 @@ export default function Desk({ game, caseFile, busy, error, onDecide, onLeave })
               <ul>
                 {caseFile.applicant.assets.map((asset) => (
                   <li key={asset.name}>
-                    {asset.name} × {asset.quantity}
+                    {asset.name}
+                    <span className="qty"> × {asset.quantity}</span>
                   </li>
                 ))}
               </ul>
@@ -76,10 +158,13 @@ export default function Desk({ game, caseFile, busy, error, onDecide, onLeave })
             {caseFile.applicant.jobs.length === 0 ? (
               <p className="empty">No employment on record.</p>
             ) : (
-              <ul>
+              <ul className="jobs">
                 {caseFile.applicant.jobs.map((job) => (
                   <li key={`${job.organization}-${job.span}`}>
-                    {job.organization}, {job.title} ({job.span})
+                    <strong>{job.organization}</strong>
+                    <span>
+                      {job.title} · {job.span}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -104,8 +189,8 @@ export default function Desk({ game, caseFile, busy, error, onDecide, onLeave })
             Deny
           </button>
         </div>
-        {error && <p className="error">{error}</p>}
-        <button className="text-button" type="button" onClick={onLeave}>
+        {error && <p className="error on-desk">{error}</p>}
+        <button className="text-button on-desk" type="button" onClick={onLeave}>
           Return to the lobby
         </button>
       </main>

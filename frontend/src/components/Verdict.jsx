@@ -1,4 +1,4 @@
-export default function Verdict({ verdict, busy, error, onContinue }) {
+export default function Verdict({ verdict, dayLog, busy, error, onContinue, onLeave }) {
   const qualified = verdict.actual_outcome === "qualified";
   const status = verdict.game.status;
   let nextLabel = "Next request";
@@ -16,15 +16,15 @@ export default function Verdict({ verdict, busy, error, onContinue }) {
         <p className="tally single">Day {verdict.day_number} review</p>
       </header>
       <main className="desk-frame">
-        <article className="sheet">
+        <article className="sheet verdict-sheet">
           <p className={`verdict-mark ${verdict.correct ? "ok" : "bad"}`}>
             {verdict.correct ? "Correct" : "Mistake"}
           </p>
           <p className="kicker">{verdict.applicant_name}</p>
           <p className="sentence small">{verdict.sentence}</p>
           <p>
-            You {verdict.player_decision === "approve" ? "approved" : "denied"} this request. The
-            applicant was {qualified ? "qualified" : "not qualified"}.
+            You {verdict.player_decision === "approve" ? "approved" : "denied"} this request.{" "}
+            The applicant was {qualified ? "qualified" : "not qualified"}.
           </p>
           <h2>{qualified ? "Every posted rule was met." : "Where the file fell short"}</h2>
           {verdict.failed_requirements.length === 0 ? null : (
@@ -42,6 +42,27 @@ export default function Verdict({ verdict, busy, error, onContinue }) {
                 {verdict.game.mistakes_allowed}.
               </p>
               {status === "lost" && <p>That is over the limit. Turn in your stamp.</p>}
+              {status === "won" && (
+                <p>Five days on the desk, and the log still fits the rule. The bureau will see you Monday.</p>
+              )}
+              {status === "active" && (
+                <p>Tomorrow the folder gains a new agency rule and a new position rule.</p>
+              )}
+              {dayLog.length > 0 && (
+                <ol className="log">
+                  {dayLog.map((row) => (
+                    <li key={row.request_id}>
+                      <span>
+                        {row.full_name} — {row.organization_name}, {row.role_title}
+                      </span>
+                      <span>
+                        {row.player_decision === "approve" ? "Approved" : "Denied"} ·{" "}
+                        {row.decision_correct ? "Correct" : "Mistake"}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
             </section>
           )}
           <div className="stamp-row">
@@ -50,8 +71,8 @@ export default function Verdict({ verdict, busy, error, onContinue }) {
                 {nextLabel}
               </button>
             ) : (
-              <button className="stamp deny" type="button" onClick={onContinue}>
-                Start another week
+              <button className="stamp deny" type="button" onClick={onLeave}>
+                {status === "won" ? "Leave the desk" : "Start another week"}
               </button>
             )}
           </div>

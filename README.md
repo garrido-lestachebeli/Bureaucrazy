@@ -50,7 +50,7 @@ npm install
 npm run dev
 ```
 
-Open http://127.0.0.1:5173. The page calls `/api`, and Vite forwards that to port 8001. Port 8000 is left alone because other local programs often use it. If you start uvicorn on a different port, set that same port in `frontend/vite.config.js`.
+Open http://127.0.0.1:5173. The rule folder has an Agencies tab and a Positions tab, with one page per agency or position. The browser remembers the open game, so reloading the page returns to the same request. The page calls `/api`, and Vite forwards that to port 8001. Port 8000 is left alone because other local programs often use it. If you start uvicorn on a different port, set that same port in `frontend/vite.config.js`.
 
 Interactive API docs are at http://127.0.0.1:8001/docs.
 
