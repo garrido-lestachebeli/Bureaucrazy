@@ -31,6 +31,37 @@ def describe_requirement(req: dict) -> str:
         return f"Have worked for {req['history_organization_name']}"
     if code == "min_experience":
         return f"At least {_years(req['minimum_value'])} of work experience"
+    if code == "age_requires_certification":
+        return (
+            f"If at least {req['minimum_value']} years old, "
+            f"hold a {req['certification_name']} license"
+        )
+    if code == "age_requires_asset":
+        return f"If at least {req['minimum_value']} years old, own a {req['asset_name']}"
+    if code == "age_requires_prior_agency":
+        return (
+            f"If at least {req['minimum_value']} years old, "
+            f"have worked for {req['history_organization_name']}"
+        )
+    if code == "owns_requires_certification":
+        return (
+            f"If they own a {req['asset_name']}, hold a {req['certification_name']} license"
+        )
+    if code == "owns_requires_experience":
+        return (
+            f"If they own a {req['asset_name']}, "
+            f"have at least {_years(req['minimum_value'])} of work experience"
+        )
+    if code == "owns_requires_prior_agency":
+        return (
+            f"If they own a {req['asset_name']}, "
+            f"have worked for {req['history_organization_name']}"
+        )
+    if code == "experience_requires_certification":
+        return (
+            f"If they have at least {_years(req['minimum_value'])} of work experience, "
+            f"hold a {req['certification_name']} license"
+        )
     raise ValueError(f"Unknown requirement type: {code}")
 
 
@@ -51,14 +82,71 @@ def evaluate_requirement(req: dict, person: dict, today: date) -> tuple[bool, st
         return worked, label
     if code == "min_experience":
         return years_experience(person["employment"], today) >= req["minimum_value"], label
+    if code == "age_requires_certification":
+        if person["age"] < req["minimum_value"]:
+            return True, label
+        return req["certification_id"] in person["certification_ids"], label
+    if code == "age_requires_asset":
+        if person["age"] < req["minimum_value"]:
+            return True, label
+        return person["assets"].get(req["asset_type_id"], 0) >= 1, label
+    if code == "age_requires_prior_agency":
+        if person["age"] < req["minimum_value"]:
+            return True, label
+        worked = any(
+            job["organization_id"] == req["history_organization_id"] for job in person["employment"]
+        )
+        return worked, label
+    if code == "owns_requires_certification":
+        if person["assets"].get(req["asset_type_id"], 0) < 1:
+            return True, label
+        return req["certification_id"] in person["certification_ids"], label
+    if code == "owns_requires_experience":
+        if person["assets"].get(req["asset_type_id"], 0) < 1:
+            return True, label
+        return years_experience(person["employment"], today) >= req["minimum_value"], label
+    if code == "owns_requires_prior_agency":
+        if person["assets"].get(req["asset_type_id"], 0) < 1:
+            return True, label
+        worked = any(
+            job["organization_id"] == req["history_organization_id"] for job in person["employment"]
+        )
+        return worked, label
+    if code == "experience_requires_certification":
+        if years_experience(person["employment"], today) < req["minimum_value"]:
+            return True, label
+        return req["certification_id"] in person["certification_ids"], label
     raise ValueError(f"Unknown requirement type: {code}")
+
+
+def describe_group(requirements: list[dict]) -> str:
+    labels = [describe_requirement(req) for req in requirements]
+    if len(labels) == 1:
+        return labels[0]
+    rest = [label[0].lower() + label[1:] if label else label for label in labels[1:]]
+    return "; or ".join([labels[0], *rest])
+
+
+def requirement_groups(requirements) -> list[list[dict]]:
+    children: dict[int, list[dict]] = {}
+    roots = []
+    for req in requirements:
+        parent = req.get("parent_requirement_id")
+        if parent:
+            children.setdefault(parent, []).append(req)
+        else:
+            roots.append(req)
+    return [[req, *children.get(req.get("requirement_id"), [])] for req in roots]
 
 
 def evaluate_all(requirements, person: dict, today: date | None = None) -> tuple[bool, list[str]]:
     today = today or date.today()
     failed = []
-    for req in requirements:
-        ok, label = evaluate_requirement(req, person, today)
-        if not ok:
-            failed.append(label)
+    for group in requirement_groups(requirements):
+        passed = False
+        for req in group:
+            ok, _label = evaluate_requirement(req, person, today)
+            passed = passed or ok
+        if not passed:
+            failed.append(describe_group(group))
     return len(failed) == 0, failed

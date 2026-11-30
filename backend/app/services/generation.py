@@ -8,7 +8,16 @@ SIMPLE_CODES = (
     "prior_agency",
     "min_experience",
 )
-CODES = SIMPLE_CODES
+CONDITIONAL_CODES = (
+    "age_requires_certification",
+    "age_requires_asset",
+    "age_requires_prior_agency",
+    "owns_requires_certification",
+    "owns_requires_experience",
+    "owns_requires_prior_agency",
+    "experience_requires_certification",
+)
+CODES = SIMPLE_CODES + CONDITIONAL_CODES
 ALL_CODES = CODES
 
 
@@ -49,6 +58,27 @@ def fill_spec(spec: dict, catalog: dict, rng) -> dict:
         spec["history_organization_id"] = rng.choice(catalog["organizations"])["organization_id"]
     elif code == "min_experience":
         spec["minimum_value"] = rng.choice(EXPERIENCE_OPTIONS)
+    elif code == "age_requires_certification":
+        spec["minimum_value"] = rng.choice(AGE_OPTIONS)
+        spec["certification_id"] = rng.choice(catalog["certifications"])["certification_id"]
+    elif code == "age_requires_asset":
+        spec["minimum_value"] = rng.choice(AGE_OPTIONS)
+        spec["asset_type_id"] = rng.choice(catalog["assets"])["asset_type_id"]
+    elif code == "age_requires_prior_agency":
+        spec["minimum_value"] = rng.choice(AGE_OPTIONS)
+        spec["history_organization_id"] = rng.choice(catalog["organizations"])["organization_id"]
+    elif code == "owns_requires_certification":
+        spec["asset_type_id"] = rng.choice(catalog["assets"])["asset_type_id"]
+        spec["certification_id"] = rng.choice(catalog["certifications"])["certification_id"]
+    elif code == "owns_requires_experience":
+        spec["asset_type_id"] = rng.choice(catalog["assets"])["asset_type_id"]
+        spec["minimum_value"] = rng.choice(EXPERIENCE_OPTIONS)
+    elif code == "owns_requires_prior_agency":
+        spec["asset_type_id"] = rng.choice(catalog["assets"])["asset_type_id"]
+        spec["history_organization_id"] = rng.choice(catalog["organizations"])["organization_id"]
+    elif code == "experience_requires_certification":
+        spec["minimum_value"] = rng.choice(EXPERIENCE_OPTIONS)
+        spec["certification_id"] = rng.choice(catalog["certifications"])["certification_id"]
     else:
         raise ValueError(f"Unknown requirement type: {code}")
     return spec
@@ -93,3 +123,42 @@ def build_starting_requirements(catalog: dict, rng) -> list[dict]:
     specs = _one_rule_each(orgs, "organization", "organization_id", catalog, rng, keys)
     specs += _one_rule_each(roles, "role", "role_id", catalog, rng, keys)
     return specs
+
+
+def _add_for_kind(
+    existing: list[dict],
+    owners: list[dict],
+    owner_kind: str,
+    id_field: str,
+    catalog: dict,
+    rng,
+    keys: set,
+    codes,
+):
+    ordered = list(owners)
+    rng.shuffle(ordered)
+    ordered.sort(key=lambda owner: sum(1 for row in existing if row.get(id_field) == owner[id_field]))
+    for owner in ordered:
+        spec = make_rule(owner_kind, owner[id_field], catalog, rng, keys, codes)
+        if spec:
+            return spec
+    raise RuntimeError(f"Could not add a new {owner_kind} requirement")
+
+
+def plan_daily_additions(existing: list[dict], catalog: dict, rng, day: int = 1) -> list[dict]:
+    """Each new day posts one new agency rule and one new position rule."""
+    codes = CODES
+    keys = {rule_key(row) for row in existing}
+    return [
+        _add_for_kind(
+            existing,
+            catalog["organizations"],
+            "organization",
+            "organization_id",
+            catalog,
+            rng,
+            keys,
+            codes,
+        ),
+        _add_for_kind(existing, catalog["roles"], "role", "role_id", catalog, rng, keys, codes),
+    ]

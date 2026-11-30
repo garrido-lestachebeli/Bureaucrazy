@@ -19,9 +19,9 @@ from app.repositories.requirements import (
 )
 from app.repositories.world import fetch_catalog, fetch_people
 from app.services.applicants import draw_case, posting_pairs
-from app.services.generation import ALL_CODES, build_starting_requirements
+from app.services.generation import ALL_CODES, build_starting_requirements, plan_daily_additions
 from app.services.penalty import day_should_continue
-from app.services.qualification import describe_requirement, evaluate_all
+from app.services.qualification import describe_group, evaluate_all, requirement_groups
 
 
 def request_sentence(organization_name: str, role_title: str) -> str:
@@ -99,12 +99,13 @@ def game_state(conn, game_id: int) -> dict:
 def rule_folder(requirements: list[dict], catalog: dict) -> dict:
     org_rules: dict[str, list[str]] = {}
     role_rules: dict[str, list[str]] = {}
-    for req in requirements:
-        text = describe_requirement(req)
-        if req["organization_id"]:
-            org_rules.setdefault(req["organization_name"], []).append(text)
+    for group in requirement_groups(requirements):
+        text = describe_group(group)
+        root = group[0]
+        if root["organization_id"]:
+            org_rules.setdefault(root["organization_name"], []).append(text)
         else:
-            role_rules.setdefault(req["role_title"], []).append(text)
+            role_rules.setdefault(root["role_title"], []).append(text)
 
     def sheets(rows, name_field, grouped):
         pages = []
@@ -149,6 +150,14 @@ def start_game(conn, rng=None) -> dict:
     return game_state(conn, game_id)
 
 
+def _apply_mutation(conn, game_id: int, rng, day: int) -> None:
+    catalog = fetch_catalog(conn)
+    existing = list_requirements(conn, game_id)
+    type_ids = requirement_type_map(conn)
+    for spec in plan_daily_additions(existing, catalog, rng, day):
+        insert_requirement(conn, game_id, spec, type_ids)
+
+
 def get_case(conn, game_id: int, rng=None) -> dict:
     rng = rng or random.Random()
     game = lock_game(conn, game_id)
@@ -183,7 +192,8 @@ def get_case(conn, game_id: int, rng=None) -> dict:
     )
 
 
-def submit_decision(conn, game_id: int, decision: str) -> dict:
+def submit_decision(conn, game_id: int, decision: str, rng=None) -> dict:
+    rng = rng or random.Random()
     if decision not in {"approve", "deny"}:
         raise GameError(422, "Decision must be approve or deny.")
     game = lock_game(conn, game_id)
@@ -237,6 +247,7 @@ def submit_decision(conn, game_id: int, decision: str) -> dict:
         else:
             next_day = judged_day + 1
             advanced = True
+            _apply_mutation(conn, game_id, rng, next_day)
             update_game_progress(conn, game_id, next_day, "active")
 
     return {

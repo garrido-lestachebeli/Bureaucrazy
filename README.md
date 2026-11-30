@@ -2,9 +2,9 @@
 
 You are the clerk. Each request is one sentence: "I want to work for The [organization] as a [role]." Use "an" when the role starts with a vowel. The applicant file and the posted rules come from MySQL. Approve people who meet every rule for that agency and that role. Deny the rest.
 
-A new game posts one requirement for every agency and every position. A day has 5 requests, and the game allows 1 mistake. Each decision is stored with the real outcome and the rules the applicant missed. If the incorrect decisions stored for that day are within the limit, the next day starts. Judged requests keep the outcome they had when you answered them. One mistake too many in a day, and the game is lost.
+A new game posts one requirement for every agency and every position. A day has 5 requests, and the game allows 1 mistake. Each decision is stored with the real outcome and the rules the applicant missed. If the incorrect decisions stored for that day are within the limit, the next day starts and the folder gains one new agency rule and one new position rule. Judged requests keep the outcome they had when you answered them. One mistake too many in a day, and the game is lost.
 
-Rules can ask for a minimum age, a license, a minimum number of an asset, past work at an agency, or a minimum number of years of work experience. Overlapping jobs count toward experience separately.
+Rules can ask for a minimum age, a license, a minimum number of an asset, past work at an agency, or a minimum number of years of work experience. Overlapping jobs count toward experience separately. Some rules cross categories: an age can require a license, and owning an asset can require experience or past work. A conditional rule applies only when its condition is true. Rules linked through `parent_requirement_id` form one line joined by "or", and either side is enough.
 
 The game is backed by a MySQL database. World tables hold agencies, roles, licenses, assets, applicants, and each applicant's licenses, assets, and work history. Game tables hold each game, the rules it posts, the request currently on the desk, and every request the player has judged.
 

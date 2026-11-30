@@ -144,7 +144,12 @@ def test_a_clean_day_advances_and_keeps_the_old_outcome(client):
     assert payload["advanced"] is True
     assert payload["game"]["status"] == "active"
     assert payload["game"]["current_day"] == 2
-    assert client.get(f"/api/games/{game_id}/case").status_code == 200
+    nxt = client.get(f"/api/games/{game_id}/case")
+    folder = nxt.json()["rule_folder"]
+    org_rules = sum(len(sheet["rules"]) for sheet in folder["organizations"])
+    role_rules = sum(len(sheet["rules"]) for sheet in folder["roles"])
+    assert org_rules == 2
+    assert role_rules == 1
 
     history = client.get(f"/api/games/{game_id}/history")
     day_one = [row for row in history.json()["requests"] if row["day_number"] == 1]

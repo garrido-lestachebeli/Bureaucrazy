@@ -84,7 +84,14 @@ INSERT INTO requirement_type (code, description) VALUES
     ('min_ownership', 'Applicant must own at least a minimum quantity of an asset'),
     ('has_certification', 'Applicant must hold a specific license'),
     ('prior_agency', 'Applicant must have worked for a specific agency'),
-    ('min_experience', 'Applicant must have a minimum amount of work experience');
+    ('min_experience', 'Applicant must have a minimum amount of work experience'),
+    ('age_requires_certification', 'At or above an age, the applicant must hold a license'),
+    ('age_requires_asset', 'At or above an age, the applicant must own an asset'),
+    ('age_requires_prior_agency', 'At or above an age, the applicant must have worked for an agency'),
+    ('owns_requires_certification', 'Owning an asset requires a license'),
+    ('owns_requires_experience', 'Owning an asset requires work experience'),
+    ('owns_requires_prior_agency', 'Owning an asset requires past work at an agency'),
+    ('experience_requires_certification', 'At or above an experience level, the applicant must hold a license');
 
 INSERT INTO person_certification (person_id, certification_id)
 SELECT p.person_id, c.certification_id

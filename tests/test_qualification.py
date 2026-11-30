@@ -120,3 +120,74 @@ def test_every_rule_must_pass():
     qualified, failed = evaluate_all(requirements, profile, today=date(2026, 11, 5))
     assert qualified is False
     assert failed == ["Hold a Forklift license"]
+
+
+def test_an_age_rule_can_require_a_license():
+    today = date(2026, 11, 5)
+    rule = {
+        "code": "age_requires_certification",
+        "minimum_value": 40,
+        "certification_id": 2,
+        "certification_name": "Forklift",
+    }
+    young = person(age=30)
+    old = person(age=52)
+    licensed = person(age=52, certification_ids={2})
+    assert evaluate_requirement(rule, young, today)[0] is True
+    assert evaluate_requirement(rule, old, today)[0] is False
+    assert evaluate_requirement(rule, licensed, today)[0] is True
+    assert "Forklift" in evaluate_requirement(rule, old, today)[1]
+
+
+def test_owning_an_asset_can_require_experience_or_a_license():
+    today = date(2026, 11, 5)
+    license_rule = {
+        "code": "owns_requires_certification",
+        "asset_type_id": 5,
+        "asset_name": "Company Mug",
+        "certification_id": 6,
+        "certification_name": "Coffee Handling",
+    }
+    experience_rule = {
+        "code": "owns_requires_experience",
+        "asset_type_id": 3,
+        "asset_name": "Parking Pass",
+        "minimum_value": 4,
+    }
+    without_mug = person(age=40)
+    with_mug = person(age=40, assets={5: 1})
+    licensed = person(age=40, assets={5: 1}, certification_ids={6})
+    assert evaluate_requirement(license_rule, without_mug, today)[0] is True
+    assert evaluate_requirement(license_rule, with_mug, today)[0] is False
+    assert evaluate_requirement(license_rule, licensed, today)[0] is True
+
+    short_career = person(
+        assets={3: 2},
+        employment=[{"start_date": date(2025, 1, 1), "end_date": date(2026, 1, 1)}],
+    )
+    long_career = person(
+        assets={3: 2},
+        employment=[{"start_date": date(2010, 1, 1), "end_date": date(2020, 1, 1)}],
+    )
+    assert evaluate_requirement(experience_rule, person(), today)[0] is True
+    assert evaluate_requirement(experience_rule, short_career, today)[0] is False
+    assert evaluate_requirement(experience_rule, long_career, today)[0] is True
+
+
+def test_either_side_of_an_or_rule_is_enough():
+    today = date(2026, 11, 5)
+    group = [
+        {"requirement_id": 1, "code": "min_age", "minimum_value": 40},
+        {
+            "requirement_id": 2,
+            "parent_requirement_id": 1,
+            "code": "has_certification",
+            "certification_id": 3,
+            "certification_name": "First Aid",
+        },
+    ]
+    blocked, failed = evaluate_all(group, person(age=22), today)
+    assert blocked is False
+    assert "or" in failed[0]
+    assert evaluate_all(group, person(age=22, certification_ids={3}), today)[0] is True
+    assert evaluate_all(group, person(age=55), today)[0] is True
