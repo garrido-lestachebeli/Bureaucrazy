@@ -11,7 +11,7 @@ router = APIRouter()
 
 
 class DecisionBody(BaseModel):
-    decision: Literal["approve", "deny"]
+    decision: Literal["approve", "deny", "timeout", "developer"]
 
 
 def _call(work):

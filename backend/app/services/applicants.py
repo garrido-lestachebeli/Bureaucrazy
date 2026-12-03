@@ -1,26 +1,74 @@
-from app.services.qualification import evaluate_all
+from app.services.qualification import band_for_failure_count, evaluate_all
 
 
-def draw_case(people: list[dict], pairs: list[tuple], rng, today=None) -> dict:
-    """Pick a posting, then an applicant. About half the draws are qualified."""
+def choose_band(weight_qualified: int, weight_nearly: int, weight_not_close: int, rng) -> str:
+    weights = (
+        ("qualified", weight_qualified),
+        ("nearly", weight_nearly),
+        ("not_close", weight_not_close),
+    )
+    total = sum(weight for _, weight in weights)
+    if total <= 0:
+        raise ValueError("Draw weights must add up to a positive number")
+    roll = rng.randrange(total)
+    cursor = 0
+    for band, weight in weights:
+        cursor += weight
+        if roll < cursor:
+            return band
+    return weights[-1][0]
+
+
+def classify(requirements, person: dict, today=None) -> dict:
+    _, failed = evaluate_all(requirements, person, today=today)
+    return {
+        "person": person,
+        "failure_count": len(failed),
+        "band": band_for_failure_count(len(failed)),
+        "failed": failed,
+    }
+
+
+def nearest(classified: list[dict], target_band: str, rng) -> dict:
+    ideal = {"qualified": 0, "nearly": 1, "not_close": 2}[target_band]
+
+    def distance(item: dict) -> int:
+        return abs(min(item["failure_count"], 2) - ideal)
+
+    best = min(distance(item) for item in classified)
+    pool = [item for item in classified if distance(item) == best]
+    return rng.choice(pool)
+
+
+def draw_case(people: list[dict], pairs: list[tuple], weights: dict, rng, today=None) -> dict:
     if not people:
         raise ValueError("No applicants")
     if not pairs:
         raise ValueError("No postings")
-    organization_id, role_id, requirements = rng.choice(pairs)
-    qualified = []
-    unqualified = []
-    for person in people:
-        passed, _failed = evaluate_all(requirements, person, today=today)
-        (qualified if passed else unqualified).append(person)
-    want_qualified = rng.random() < 0.5
-    pool = qualified if (want_qualified and qualified) or not unqualified else unqualified
-    chosen = rng.choice(pool)
+    target = choose_band(
+        weights["qualified"], weights["nearly"], weights["not_close"], rng
+    )
+    order = list(pairs)
+    rng.shuffle(order)
+    for organization_id, role_id, requirements in order:
+        classified = [classify(requirements, person, today=today) for person in people]
+        pool = [item for item in classified if item["band"] == target]
+        if pool:
+            chosen = rng.choice(pool)
+            return {
+                "organization_id": organization_id,
+                "role_id": role_id,
+                "person": chosen["person"],
+                "selection_band": target,
+            }
+    organization_id, role_id, requirements = order[0]
+    classified = [classify(requirements, person, today=today) for person in people]
+    chosen = nearest(classified, target, rng)
     return {
         "organization_id": organization_id,
         "role_id": role_id,
-        "person": chosen,
-        "selection_band": "qualified" if pool is qualified else "not_close",
+        "person": chosen["person"],
+        "selection_band": chosen["band"],
     }
 
 

@@ -1,6 +1,7 @@
 from datetime import date
 
 from app.services.qualification import (
+    band_for_failure_count,
     evaluate_all,
     evaluate_requirement,
     years_experience,
@@ -174,6 +175,57 @@ def test_owning_an_asset_can_require_experience_or_a_license():
     assert evaluate_requirement(experience_rule, long_career, today)[0] is True
 
 
+def test_obscure_rules_check_the_name_the_calendar_and_exact_counts():
+    today = date(2026, 11, 5)
+    profile = person(
+        full_name="Priya Nandakumar",
+        assets={3: 2, 5: 1},
+        employment=[
+            {
+                "organization_id": 1,
+                "start_date": date(2014, 4, 1),
+                "end_date": date(2019, 8, 1),
+            },
+            {
+                "organization_id": 2,
+                "start_date": date(2019, 9, 1),
+                "end_date": None,
+            },
+        ],
+    )
+    assert evaluate_requirement(
+        {"code": "exact_name", "detail": "Priya Nandakumar"}, profile, today
+    )[0] is True
+    assert evaluate_requirement(
+        {"code": "exact_name", "detail": "Theo Lang"}, profile, today
+    )[0] is False
+    assert evaluate_requirement(
+        {"code": "name_initial", "detail": "P"}, profile, today
+    )[0] is True
+    assert evaluate_requirement(
+        {"code": "employment_ended_month", "minimum_value": 8}, profile, today
+    )[0] is True
+    assert evaluate_requirement(
+        {"code": "employment_ended_month", "minimum_value": 3}, profile, today
+    )[0] is False
+    assert evaluate_requirement(
+        {
+            "code": "exact_ownership",
+            "asset_type_id": 3,
+            "asset_name": "Parking Pass",
+            "minimum_value": 2,
+        },
+        profile,
+        today,
+    )[0] is True
+    assert evaluate_requirement(
+        {"code": "job_count", "minimum_value": 2}, profile, today
+    )[0] is True
+    assert evaluate_requirement(
+        {"code": "ended_job_count", "minimum_value": 1}, profile, today
+    )[0] is True
+
+
 def test_either_side_of_an_or_rule_is_enough():
     today = date(2026, 11, 5)
     group = [
@@ -191,3 +243,10 @@ def test_either_side_of_an_or_rule_is_enough():
     assert "or" in failed[0]
     assert evaluate_all(group, person(age=22, certification_ids={3}), today)[0] is True
     assert evaluate_all(group, person(age=55), today)[0] is True
+
+
+def test_bands_follow_the_failure_count():
+    assert band_for_failure_count(0) == "qualified"
+    assert band_for_failure_count(1) == "nearly"
+    assert band_for_failure_count(2) == "not_close"
+    assert band_for_failure_count(6) == "not_close"

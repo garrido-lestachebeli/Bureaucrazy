@@ -1,8 +1,12 @@
 import random
 
+from app.services.applicants import choose_band, draw_case
 from app.services.generation import (
     AGE_OPTIONS,
+    ODD_CODES,
+    SIMPLE_CODES,
     build_starting_requirements,
+    codes_for_day,
     plan_daily_additions,
 )
 
@@ -21,6 +25,17 @@ def catalog():
             {"asset_type_id": 1, "name": "Rubber Stamp"},
             {"asset_type_id": 2, "name": "Desk Lamp"},
         ],
+    }
+
+
+def person(person_id, age):
+    return {
+        "person_id": person_id,
+        "full_name": f"Person {person_id}",
+        "age": age,
+        "certification_ids": set(),
+        "assets": {},
+        "employment": [],
     }
 
 
@@ -107,6 +122,54 @@ def test_a_new_day_adds_one_agency_rule_and_one_position_rule():
             spec["history_organization_id"],
         )
         assert key not in existing_keys
+
+
+def test_later_days_post_stranger_rules():
+    assert "exact_name" not in codes_for_day(1)
+    assert "exact_name" in codes_for_day(2)
+    world = catalog()
+    world["people"] = [{"full_name": "Marisol Vega"}]
+    existing = build_starting_requirements(world, random.Random(1))
+    added = plan_daily_additions(existing, world, random.Random(2), day=6)
+    assert all(spec["code"] not in SIMPLE_CODES for spec in added)
+    assert any(spec["code"] in ODD_CODES or spec["alternate"]["code"] in ODD_CODES for spec in added)
+    assert all(spec["alternate"]["code"] != spec["code"] for spec in added)
+
+
+def test_draw_weights_prefer_qualified_applicants():
+    counts = {"qualified": 0, "nearly": 0, "not_close": 0}
+    rng = random.Random(0)
+    for _ in range(2000):
+        counts[choose_band(60, 30, 10, rng)] += 1
+    assert counts["qualified"] > counts["nearly"] > counts["not_close"]
+
+
+def test_a_zero_weight_band_is_not_drawn():
+    rng = random.Random(1)
+    assert {choose_band(1, 0, 0, rng) for _ in range(20)} == {"qualified"}
+
+
+def test_empty_band_keeps_the_applicants_real_band():
+    people = [person(1, 19), person(2, 45)]
+    requirements = [{"code": "min_age", "minimum_value": 30}]
+    pairs = [(1, 1, requirements)]
+    drawn = draw_case(
+        people,
+        pairs,
+        {"qualified": 0, "nearly": 0, "not_close": 100},
+        random.Random(3),
+    )
+    assert drawn["person"]["person_id"] == 1
+    assert drawn["selection_band"] == "nearly"
+
+    qualified_draw = draw_case(
+        people,
+        pairs,
+        {"qualified": 100, "nearly": 0, "not_close": 0},
+        random.Random(3),
+    )
+    assert qualified_draw["person"]["person_id"] == 2
+    assert qualified_draw["selection_band"] == "qualified"
 
 
 def test_request_sentence_uses_the_and_an_article():

@@ -8,8 +8,10 @@ export default function TitleScreen({ canResume, busy, error, onStart, onResume 
         <p>
           A request arrives as one sentence. The rules are posted on the wall. The file is
           whatever the applicant brought. Approve the people who meet every rule. Deny the rest.
-          The bureau allows one mistake in a day. Each new day posts one more agency rule and one
-          more position rule. Some rules only apply when their condition is true.
+          The bureau allows one mistake in a day. A clock sits on the desk. It starts at two
+          minutes, is down to one minute by day 3 and about 40 seconds by day 4, then loses
+          only a little time each day after that. If it runs out, that is a mistake.
+          Each new day posts one more agency rule and one more position rule.
           One mistake too many in a day, and the game is lost.
         </p>
         <div className="stamp-row">

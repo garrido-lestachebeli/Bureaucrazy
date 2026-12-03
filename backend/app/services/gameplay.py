@@ -1,6 +1,7 @@
 import random
+from datetime import datetime
 
-from app.constants import CASES_PER_DAY
+from app.constants import CASES_PER_DAY, TIMER_GRACE_SECONDS, time_limit_for_day
 from app.errors import GameError
 from app.repositories.games import insert_game, lock_game, update_game_progress
 from app.repositories.requests import (
@@ -93,6 +94,11 @@ def game_state(conn, game_id: int) -> dict:
         "cases_judged_today": judged,
         "cases_left": max(0, CASES_PER_DAY - judged),
         "mistakes_today": mistakes,
+        "weights": {
+            "qualified": game["weight_qualified"],
+            "nearly": game["weight_nearly"],
+            "not_close": game["weight_not_close"],
+        },
     }
 
 
@@ -125,7 +131,26 @@ def rule_folder(requirements: list[dict], catalog: dict) -> dict:
     }
 
 
-def _case_payload(conn, organization_id, role_id, person, organization_name, role_title, requirements):
+def timer_state(day: int, drawn_at) -> dict:
+    allowed = time_limit_for_day(day)
+    elapsed = 0.0
+    if isinstance(drawn_at, datetime):
+        elapsed = max(0.0, (datetime.now() - drawn_at).total_seconds())
+    remaining = max(0, int(round(allowed - elapsed)))
+    return {"seconds_allowed": allowed, "seconds_remaining": remaining}
+
+
+def _case_payload(
+    conn,
+    organization_id,
+    role_id,
+    person,
+    organization_name,
+    role_title,
+    requirements,
+    day,
+    drawn_at,
+):
     catalog = fetch_catalog(conn)
     return {
         "sentence": request_sentence(organization_name, role_title),
@@ -133,6 +158,7 @@ def _case_payload(conn, organization_id, role_id, person, organization_name, rol
         "role": {"role_id": role_id, "title": role_title},
         "rule_folder": rule_folder(requirements, catalog),
         "applicant": applicant_file(person, catalog),
+        "timer": timer_state(day, drawn_at),
     }
 
 
@@ -176,7 +202,12 @@ def get_case(conn, game_id: int, rng=None) -> dict:
         pairs = posting_pairs(requirements, catalog)
         if not pairs:
             raise GameError(500, "This game has no rules to post.")
-        drawn = draw_case(people, pairs, rng)
+        weights = {
+            "qualified": game["weight_qualified"],
+            "nearly": game["weight_nearly"],
+            "not_close": game["weight_not_close"],
+        }
+        drawn = draw_case(people, pairs, weights, rng)
         insert_open_case(conn, game_id, drawn)
         existing = lock_open_case(conn, game_id)
 
@@ -189,13 +220,15 @@ def get_case(conn, game_id: int, rng=None) -> dict:
         existing["organization_name"],
         existing["role_title"],
         requirements,
+        game["current_day"],
+        existing["drawn_at"],
     )
 
 
 def submit_decision(conn, game_id: int, decision: str, rng=None) -> dict:
     rng = rng or random.Random()
-    if decision not in {"approve", "deny"}:
-        raise GameError(422, "Decision must be approve or deny.")
+    if decision not in {"approve", "deny", "timeout", "developer"}:
+        raise GameError(422, "Decision must be approve, deny, timeout, or developer.")
     game = lock_game(conn, game_id)
     if not game:
         raise GameError(404, "No such game.")
@@ -215,7 +248,17 @@ def submit_decision(conn, game_id: int, decision: str, rng=None) -> dict:
     ]
     qualified, failed = evaluate_all(applicable, person)
     actual = "qualified" if qualified else "not_qualified"
-    correct = (decision == "approve" and qualified) or (decision == "deny" and not qualified)
+    allowed = time_limit_for_day(game["current_day"])
+    drawn_at = case["drawn_at"]
+    elapsed = (datetime.now() - drawn_at).total_seconds() if isinstance(drawn_at, datetime) else 0
+    if decision == "developer":
+        decision = "approve" if qualified else "deny"
+        correct = True
+    elif decision == "timeout" or elapsed > allowed + TIMER_GRACE_SECONDS:
+        decision = "timeout"
+        correct = False
+    else:
+        correct = (decision == "approve" and qualified) or (decision == "deny" and not qualified)
     detail = "; ".join(failed) if failed else None
     if detail and len(detail) > 500:
         detail = detail[:497] + "..."

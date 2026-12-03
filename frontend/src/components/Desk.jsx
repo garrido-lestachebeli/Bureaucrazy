@@ -1,9 +1,57 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const SECTIONS = [
   { id: "organizations", label: "Agencies" },
   { id: "roles", label: "Positions" },
 ];
+
+function formatClock(seconds) {
+  const whole = Math.max(0, Math.ceil(seconds - 1e-6));
+  const minutes = Math.floor(whole / 60);
+  const rest = whole % 60;
+  return `${minutes}:${String(rest).padStart(2, "0")}`;
+}
+
+function DecisionClock({ allowed, remaining, busy, onExpire }) {
+  const [left, setLeft] = useState(remaining);
+  const busyRef = useRef(busy);
+  const onExpireRef = useRef(onExpire);
+  busyRef.current = busy;
+  onExpireRef.current = onExpire;
+
+  useEffect(() => {
+    const started = performance.now();
+    let fired = false;
+    const id = window.setInterval(() => {
+      const next = Math.max(0, remaining - (performance.now() - started) / 1000);
+      setLeft(next);
+      if (next <= 0 && !fired && !busyRef.current) {
+        fired = true;
+        onExpireRef.current();
+      }
+    }, 100);
+    return () => window.clearInterval(id);
+  }, [allowed, remaining]);
+
+  const urgent = left <= Math.max(8, allowed * 0.2);
+  const portion = allowed > 0 ? Math.max(0, Math.min(1, left / allowed)) : 0;
+
+  return (
+    <>
+      <div
+        className={urgent ? "timer-bar low" : "timer-bar"}
+        role="timer"
+        aria-label={`${formatClock(left)} left to stamp this request`}
+      >
+        <div className="timer-track">
+          <div className="timer-fill" style={{ width: `${portion * 100}%` }} />
+        </div>
+        <span className="timer-readout">{formatClock(left)}</span>
+      </div>
+      {urgent && <div className="alarm-flash" aria-hidden="true" />}
+    </>
+  );
+}
 
 function RuleFolder({ folder }) {
   const [section, setSection] = useState("organizations");
@@ -99,6 +147,21 @@ function RuleFolder({ folder }) {
 export default function Desk({ game, caseFile, busy, error, onDecide, onLeave }) {
   const requestNumber = Math.min(game.cases_judged_today + 1, game.cases_per_day);
   const folder = caseFile.rule_folder;
+  const deciding = useRef(false);
+
+  useEffect(() => {
+    if (!busy) {
+      deciding.current = false;
+    }
+  }, [busy, caseFile.sentence]);
+
+  function choose(decision) {
+    if (deciding.current || busy) {
+      return;
+    }
+    deciding.current = true;
+    onDecide(decision);
+  }
 
   return (
     <>
@@ -120,6 +183,13 @@ export default function Desk({ game, caseFile, busy, error, onDecide, onLeave })
         </ul>
       </header>
       <main className="desk-frame">
+        <DecisionClock
+          key={caseFile.sentence}
+          allowed={caseFile.timer.seconds_allowed}
+          remaining={caseFile.timer.seconds_remaining}
+          busy={busy}
+          onExpire={() => choose("timeout")}
+        />
         <article className="sheet request-sheet">
           <p className="kicker">Request</p>
           <p className="sentence">{caseFile.sentence}</p>
@@ -176,7 +246,7 @@ export default function Desk({ game, caseFile, busy, error, onDecide, onLeave })
             className="stamp approve"
             type="button"
             disabled={busy}
-            onClick={() => onDecide("approve")}
+            onClick={() => choose("approve")}
           >
             Approve
           </button>
@@ -184,7 +254,7 @@ export default function Desk({ game, caseFile, busy, error, onDecide, onLeave })
             className="stamp deny"
             type="button"
             disabled={busy}
-            onClick={() => onDecide("deny")}
+            onClick={() => choose("deny")}
           >
             Deny
           </button>

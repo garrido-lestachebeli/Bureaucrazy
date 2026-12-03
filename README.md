@@ -2,9 +2,9 @@
 
 You are the clerk. Each request is one sentence: "I want to work for The [organization] as a [role]." Use "an" when the role starts with a vowel. The applicant file and the posted rules come from MySQL. Approve people who meet every rule for that agency and that role. Deny the rest.
 
-A new game posts one requirement for every agency and every position. A day has 5 requests, and the game allows 1 mistake. Each decision is stored with the real outcome and the rules the applicant missed. If the incorrect decisions stored for that day are within the limit, the next day starts and the folder gains one new agency rule and one new position rule. Judged requests keep the outcome they had when you answered them. One mistake too many in a day, and the game is lost.
+A new game posts one requirement for every agency and every position. A day has 5 requests, and the game allows 1 mistake. A clock sits on each request: 2 minutes on day 1, 90 seconds on day 2, 1 minute on day 3, and 40 seconds on day 4. After that it loses about a second or two a day and levels off near 12 seconds. If it runs out before a stamp, that request is a mistake. The server checks the time too, so a late stamp counts as a timeout. Applicants are drawn by band, using the weights stored on each game: by default 60% meet every rule, 30% miss exactly one, and 10% miss two or more. Each decision is stored with the real outcome and the rules the applicant missed. If the incorrect decisions stored for that day are within the limit, the next day starts and the folder gains one new agency rule and one new position rule. Judged requests keep the outcome they had when you answered them. One mistake too many in a day, and the game is lost.
 
-Rules can ask for a minimum age, a license, a minimum number of an asset, past work at an agency, or a minimum number of years of work experience. Overlapping jobs count toward experience separately. Some rules cross categories: an age can require a license, and owning an asset can require experience or past work. A conditional rule applies only when its condition is true. Rules linked through `parent_requirement_id` form one line joined by "or", and either side is enough.
+Rules can ask for a minimum age, a license, a minimum number of an asset, past work at an agency, or a minimum number of years of work experience. Overlapping jobs count toward experience separately. Some rules cross categories: an age can require a license, and owning an asset can require experience or past work. A conditional rule applies only when its condition is true. From day 2, a new line can offer two ways through, joined by "or". Either side is enough. Day 1 posts plain rules. From day 2, new rules add odd checks, such as an exact name, a starting letter, a month a job ended, or an exact asset count.
 
 The game is backed by a MySQL database. World tables hold agencies, roles, licenses, assets, applicants, and each applicant's licenses, assets, and work history. Game tables hold each game, the rules it posts, the request currently on the desk, and every request the player has judged.
 
@@ -14,7 +14,7 @@ The game is backed by a MySQL database. World tables hold agencies, roles, licen
 - `database/seed_world.sql` — agencies, roles, licenses, assets, applicants, and requirement types
 - `backend/app` — FastAPI service. SQL lives in `repositories`. Rules live in `services`. Routes live in `routers`.
 - `frontend` — Vite + React desk
-- `tests` — rule checks, the end-of-day count, and MySQL playthroughs
+- `tests` — qualification, draw bands, the end-of-day count, and MySQL playthroughs
 - `scripts/init_db.py` — creates the database and loads the world data
 - `scripts/start_dev_mysql.ps1` — starts a second MySQL server on port 3307
 
@@ -59,8 +59,8 @@ Interactive API docs are at http://127.0.0.1:8001/docs.
 | GET | `/api/health` | `{"status": "ok"}` when the API can reach MySQL |
 | POST | `/api/games` | Start a game and post its rules |
 | GET | `/api/games/{id}` | Day, requests judged, and mistakes |
-| GET | `/api/games/{id}/case` | The request on the desk, the rule folder, and the applicant file |
-| POST | `/api/games/{id}/decision` | `{"decision": "approve"}` or `{"decision": "deny"}` |
+| GET | `/api/games/{id}/case` | The request on the desk, the rule folder, the applicant file, and the clock |
+| POST | `/api/games/{id}/decision` | `{"decision": "approve"}`, `"deny"`, `"timeout"`, or `"developer"` (always stamps the right answer, for demos) |
 | GET | `/api/games/{id}/history` | Every judged request with its outcome |
 
 ## If the course MySQL login is rejected

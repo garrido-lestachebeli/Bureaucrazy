@@ -186,3 +186,61 @@ def test_correct_days_keep_the_desk_open(client):
     assert payload["game"]["status"] == "active"
     assert payload["day_number"] == 5
     assert payload["game"]["current_day"] == 6
+
+
+def test_running_out_of_time_is_a_mistake(client):
+    game_id = client.post("/api/games").json()["game_id"]
+    case = client.get(f"/api/games/{game_id}/case")
+    assert case.status_code == 200
+    timer = case.json()["timer"]
+    assert timer["seconds_allowed"] == 120
+    assert timer["seconds_remaining"] >= 118
+
+    rushed = client.post(f"/api/games/{game_id}/decision", json={"decision": "timeout"})
+    assert rushed.status_code == 200
+    body = rushed.json()
+    assert body["player_decision"] == "timeout"
+    assert body["correct"] is False
+    assert body["mistakes_on_day"] == 1
+
+    client.get(f"/api/games/{game_id}/case")
+    with connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE open_case
+                SET drawn_at = DATE_SUB(NOW(), INTERVAL 1 HOUR)
+                WHERE game_id = %s
+                """,
+                (game_id,),
+            )
+    late = client.post(f"/api/games/{game_id}/decision", json={"decision": "approve"})
+    assert late.status_code == 200
+    assert late.json()["player_decision"] == "timeout"
+    assert late.json()["correct"] is False
+    assert late.json()["mistakes_on_day"] == 2
+
+
+def test_developer_pass_is_always_correct(client):
+    game_id = client.post("/api/games").json()["game_id"]
+    first = client.get(f"/api/games/{game_id}/case")
+    assert first.status_code == 200
+    with connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE open_case
+                SET drawn_at = DATE_SUB(NOW(), INTERVAL 1 HOUR)
+                WHERE game_id = %s
+                """,
+                (game_id,),
+            )
+    passed = client.post(f"/api/games/{game_id}/decision", json={"decision": "developer"})
+    assert passed.status_code == 200
+    body = passed.json()
+    assert body["correct"] is True
+    assert body["player_decision"] in {"approve", "deny"}
+    assert body["mistakes_on_day"] == 0
+    nxt = client.get(f"/api/games/{game_id}/case")
+    assert nxt.status_code == 200
+    assert nxt.json()["sentence"] != first.json()["sentence"] or nxt.json()["applicant"]["full_name"] != first.json()["applicant"]["full_name"]

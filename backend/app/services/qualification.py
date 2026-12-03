@@ -19,6 +19,26 @@ def _years(value: int) -> str:
     return f"{value} {unit}"
 
 
+MONTHS = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+)
+
+
+def _finished_jobs(employment) -> list:
+    return [job for job in employment if job.get("end_date")]
+
+
 def describe_requirement(req: dict) -> str:
     code = req["code"]
     if code == "min_age":
@@ -62,6 +82,22 @@ def describe_requirement(req: dict) -> str:
             f"If they have at least {_years(req['minimum_value'])} of work experience, "
             f"hold a {req['certification_name']} license"
         )
+    if code == "exact_name":
+        return f"The name on the file is {req['detail']}"
+    if code == "name_initial":
+        return f"The name begins with {req['detail']}"
+    if code == "employment_ended_month":
+        return f"A finished job ended in {MONTHS[req['minimum_value'] - 1]}"
+    if code == "exact_ownership":
+        return f"Own exactly {req['minimum_value']} ({req['asset_name']})"
+    if code == "job_count":
+        count = req["minimum_value"]
+        unit = "job" if count == 1 else "jobs"
+        return f"Exactly {count} {unit} on the file"
+    if code == "ended_job_count":
+        count = req["minimum_value"]
+        unit = "job" if count == 1 else "jobs"
+        return f"Exactly {count} finished {unit} on the file"
     raise ValueError(f"Unknown requirement type: {code}")
 
 
@@ -116,6 +152,24 @@ def evaluate_requirement(req: dict, person: dict, today: date) -> tuple[bool, st
         if years_experience(person["employment"], today) < req["minimum_value"]:
             return True, label
         return req["certification_id"] in person["certification_ids"], label
+    if code == "exact_name":
+        return person["full_name"] == req["detail"], label
+    if code == "name_initial":
+        first = next((ch for ch in person["full_name"] if ch.isalpha()), "")
+        return first.upper() == req["detail"], label
+    if code == "employment_ended_month":
+        ended = any(
+            job.get("end_date") is not None and job["end_date"].month == req["minimum_value"]
+            for job in person["employment"]
+        )
+        return ended, label
+    if code == "exact_ownership":
+        owned = person["assets"].get(req["asset_type_id"], 0)
+        return owned == req["minimum_value"], label
+    if code == "job_count":
+        return len(person["employment"]) == req["minimum_value"], label
+    if code == "ended_job_count":
+        return len(_finished_jobs(person["employment"])) == req["minimum_value"], label
     raise ValueError(f"Unknown requirement type: {code}")
 
 
@@ -150,3 +204,11 @@ def evaluate_all(requirements, person: dict, today: date | None = None) -> tuple
         if not passed:
             failed.append(describe_group(group))
     return len(failed) == 0, failed
+
+
+def band_for_failure_count(count: int) -> str:
+    if count <= 0:
+        return "qualified"
+    if count == 1:
+        return "nearly"
+    return "not_close"

@@ -23,7 +23,9 @@ export default function Verdict({ verdict, dayLog, busy, error, onContinue, onLe
           <p className="kicker">{verdict.applicant_name}</p>
           <p className="sentence small">{verdict.sentence}</p>
           <p>
-            You {verdict.player_decision === "approve" ? "approved" : "denied"} this request.{" "}
+            {verdict.player_decision === "timeout"
+              ? "The clock ran out before a stamp was pressed. That is a mistake."
+              : `You ${verdict.player_decision === "approve" ? "approved" : "denied"} this request.`}{" "}
             The applicant was {qualified ? "qualified" : "not qualified"}.
           </p>
           <h2>{qualified ? "Every posted rule was met." : "Where the file fell short"}</h2>
@@ -56,7 +58,12 @@ export default function Verdict({ verdict, dayLog, busy, error, onContinue, onLe
                         {row.full_name} — {row.organization_name}, {row.role_title}
                       </span>
                       <span>
-                        {row.player_decision === "approve" ? "Approved" : "Denied"} ·{" "}
+                        {row.player_decision === "approve"
+                          ? "Approved"
+                          : row.player_decision === "deny"
+                            ? "Denied"
+                            : "Time expired"}{" "}
+                        ·{" "}
                         {row.decision_correct ? "Correct" : "Mistake"}
                       </span>
                     </li>

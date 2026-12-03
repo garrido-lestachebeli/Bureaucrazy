@@ -91,7 +91,13 @@ INSERT INTO requirement_type (code, description) VALUES
     ('owns_requires_certification', 'Owning an asset requires a license'),
     ('owns_requires_experience', 'Owning an asset requires work experience'),
     ('owns_requires_prior_agency', 'Owning an asset requires past work at an agency'),
-    ('experience_requires_certification', 'At or above an experience level, the applicant must hold a license');
+    ('experience_requires_certification', 'At or above an experience level, the applicant must hold a license'),
+    ('exact_name', 'The file must carry one exact name'),
+    ('name_initial', 'The name must begin with one letter'),
+    ('employment_ended_month', 'A finished job must have ended in one month'),
+    ('exact_ownership', 'The applicant must own an exact quantity of an asset'),
+    ('job_count', 'The file must list an exact number of jobs'),
+    ('ended_job_count', 'The file must list an exact number of finished jobs');
 
 INSERT INTO person_certification (person_id, certification_id)
 SELECT p.person_id, c.certification_id
