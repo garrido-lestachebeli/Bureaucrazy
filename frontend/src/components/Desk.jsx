@@ -258,6 +258,14 @@ export default function Desk({ game, caseFile, busy, error, onDecide, onLeave })
           >
             Deny
           </button>
+          <button
+            className="dev-pass"
+            type="button"
+            disabled={busy}
+            onClick={() => choose("developer")}
+          >
+            Dev: correct
+          </button>
         </div>
         {error && <p className="error on-desk">{error}</p>}
         <button className="text-button on-desk" type="button" onClick={onLeave}>

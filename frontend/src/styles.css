@@ -12,7 +12,9 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: linear-gradient(180deg, #8ea397 0%, #6f8478 100%);
+  background:
+    radial-gradient(circle at 12% 0%, rgba(255, 255, 255, 0.2), transparent 32%),
+    linear-gradient(180deg, #8ea397 0%, #6f8478 100%);
 }
 
 button,
@@ -101,8 +103,11 @@ h3 {
   max-width: 1100px;
   margin: 0 auto;
   padding: 1.1rem;
-  background: #6d5340;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07), transparent 28%),
+    #6d5340;
   border-radius: 4px;
+  box-shadow: 0 18px 40px rgba(28, 36, 48, 0.28);
 }
 
 .title-frame {
@@ -111,9 +116,23 @@ h3 {
 }
 
 .sheet {
+  position: relative;
   background: #f6f1e4;
   border: 1px solid #d9d0bc;
+  box-shadow: 4px 6px 0 rgba(28, 36, 48, 0.08);
   padding: 1.35rem 1.35rem 1.2rem;
+  overflow: hidden;
+}
+
+.sheet::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 7px;
+  background: repeating-linear-gradient(90deg, #1c2430 0 10px, transparent 10px 18px);
+  opacity: 0.28;
 }
 
 .title-sheet h1 {
@@ -346,6 +365,7 @@ h3 {
   color: #8f2d2d;
   border: 2px solid #8f2d2d;
   padding: 0.15rem 0.4rem;
+  transform: rotate(6deg);
 }
 
 .age {
@@ -401,11 +421,31 @@ h3 {
 .stamp.approve {
   color: #1e6b45;
   border-color: #1e6b45;
+  transform: rotate(-2deg);
+}
+
+.dev-pass {
+  border: 2px solid #1c2430;
+  background: #ffe56a;
+  color: #1c2430;
+  padding: 0.7rem 0.9rem;
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.dev-pass:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
 .stamp.deny {
   color: #8f2d2d;
   border-color: #8f2d2d;
+  transform: rotate(2deg);
 }
 
 .stamp:hover:not(:disabled) {
@@ -453,16 +493,30 @@ h3 {
   letter-spacing: 0.18em;
   text-transform: uppercase;
   font-size: 1.6rem;
+  animation: stamp-in 180ms ease-out;
 }
 
 .verdict-mark.ok {
   color: #1e6b45;
   border-color: #1e6b45;
+  transform: rotate(-8deg);
 }
 
 .verdict-mark.bad {
   color: #8f2d2d;
   border-color: #8f2d2d;
+  transform: rotate(7deg);
+}
+
+@keyframes stamp-in {
+  from {
+    opacity: 0;
+    scale: 1.4;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
 }
 
 .day-close {

@@ -82,6 +82,13 @@ export default function App() {
       const result = await decide(game.game_id, decision);
       setGame(result.game);
       setVerdict(result);
+      if (decision === "developer" && result.game.status === "active") {
+        const openCase = await getCase(result.game.game_id);
+        setCaseFile(openCase);
+        setDayLog([]);
+        setScreen("desk");
+        return;
+      }
       if (result.day_complete) {
         const log = await history(game.game_id);
         setDayLog(log.requests.filter((row) => row.day_number === result.day_number));
