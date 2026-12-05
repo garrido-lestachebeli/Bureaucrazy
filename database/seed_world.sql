@@ -97,7 +97,15 @@ INSERT INTO requirement_type (code, description) VALUES
     ('employment_ended_month', 'A finished job must have ended in one month'),
     ('exact_ownership', 'The applicant must own an exact quantity of an asset'),
     ('job_count', 'The file must list an exact number of jobs'),
-    ('ended_job_count', 'The file must list an exact number of finished jobs');
+    ('ended_job_count', 'The file must list an exact number of finished jobs'),
+    ('name_vowel_count', 'The name must contain an exact number of vowels'),
+    ('name_letter_count', 'The name must contain an exact number of letters'),
+    ('name_consonant_count', 'The name must contain an exact number of consonants'),
+    ('total_asset_quantity', 'Asset quantities must add up to an exact total'),
+    ('asset_kind_count', 'The applicant must own an exact number of different assets'),
+    ('whole_years_worked', 'Whole years on file, counting overlaps twice, must equal a number'),
+    ('vowels_equal_jobs', 'Vowels in the name must equal the number of jobs'),
+    ('letters_equal_assets', 'Letters in the name must equal the total number of assets');
 
 INSERT INTO person_certification (person_id, certification_id)
 SELECT p.person_id, c.certification_id

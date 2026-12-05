@@ -224,6 +224,29 @@ def test_obscure_rules_check_the_name_the_calendar_and_exact_counts():
     assert evaluate_requirement(
         {"code": "ended_job_count", "minimum_value": 1}, profile, today
     )[0] is True
+    # Priya Nandakumar: letters p,r,i,y,a,n,a,n,d,a,k,u,m,a,r = 15; vowels i,a,a,a,u,a = 6
+    assert evaluate_requirement(
+        {"code": "name_letter_count", "minimum_value": 15}, profile, today
+    )[0] is True
+    assert evaluate_requirement(
+        {"code": "name_vowel_count", "minimum_value": 6}, profile, today
+    )[0] is True
+    assert evaluate_requirement(
+        {"code": "name_consonant_count", "minimum_value": 9}, profile, today
+    )[0] is True
+    assert evaluate_requirement(
+        {"code": "total_asset_quantity", "minimum_value": 3}, profile, today
+    )[0] is True
+    assert evaluate_requirement(
+        {"code": "asset_kind_count", "minimum_value": 2}, profile, today
+    )[0] is True
+    assert evaluate_requirement(
+        {"code": "vowels_equal_jobs", "minimum_value": None}, profile, today
+    )[0] is False
+    matched = person(full_name="Ada", employment=[{}, {}])
+    assert evaluate_requirement({"code": "vowels_equal_jobs"}, matched, today)[0] is True
+    rich = person(full_name="Ann", assets={1: 3})
+    assert evaluate_requirement({"code": "letters_equal_assets"}, rich, today)[0] is True
 
 
 def test_either_side_of_an_or_rule_is_enough():

@@ -3,6 +3,7 @@ import random
 from app.services.applicants import choose_band, draw_case
 from app.services.generation import (
     AGE_OPTIONS,
+    MATH_CODES,
     ODD_CODES,
     SIMPLE_CODES,
     build_starting_requirements,
@@ -126,13 +127,15 @@ def test_a_new_day_adds_one_agency_rule_and_one_position_rule():
 
 def test_later_days_post_stranger_rules():
     assert "exact_name" not in codes_for_day(1)
+    assert "name_vowel_count" not in codes_for_day(2)
     assert "exact_name" in codes_for_day(2)
+    assert "name_vowel_count" in codes_for_day(4)
     world = catalog()
     world["people"] = [{"full_name": "Marisol Vega"}]
     existing = build_starting_requirements(world, random.Random(1))
     added = plan_daily_additions(existing, world, random.Random(2), day=6)
     assert all(spec["code"] not in SIMPLE_CODES for spec in added)
-    assert any(spec["code"] in ODD_CODES or spec["alternate"]["code"] in ODD_CODES for spec in added)
+    assert all(spec["code"] in ODD_CODES + MATH_CODES for spec in added)
     assert all(spec["alternate"]["code"] != spec["code"] for spec in added)
 
 

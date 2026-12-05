@@ -33,6 +33,27 @@ MONTHS = (
     "November",
     "December",
 )
+VOWELS = set("aeiou")
+
+
+def _letters(name: str) -> str:
+    return "".join(ch for ch in name.lower() if ch.isalpha())
+
+
+def _vowel_count(name: str) -> int:
+    return sum(ch in VOWELS for ch in _letters(name))
+
+
+def _consonant_count(name: str) -> int:
+    return sum(ch not in VOWELS for ch in _letters(name))
+
+
+def _total_assets(person: dict) -> int:
+    return sum(person["assets"].values())
+
+
+def _asset_kinds(person: dict) -> int:
+    return sum(1 for quantity in person["assets"].values() if quantity > 0)
 
 
 def _finished_jobs(employment) -> list:
@@ -98,6 +119,33 @@ def describe_requirement(req: dict) -> str:
         count = req["minimum_value"]
         unit = "job" if count == 1 else "jobs"
         return f"Exactly {count} finished {unit} on the file"
+    if code == "name_vowel_count":
+        count = req["minimum_value"]
+        unit = "vowel" if count == 1 else "vowels"
+        return f"The name contains exactly {count} {unit} (a, e, i, o, u)"
+    if code == "name_letter_count":
+        count = req["minimum_value"]
+        unit = "letter" if count == 1 else "letters"
+        return f"The name contains exactly {count} {unit}, ignoring spaces"
+    if code == "name_consonant_count":
+        count = req["minimum_value"]
+        unit = "consonant" if count == 1 else "consonants"
+        return f"The name contains exactly {count} {unit}"
+    if code == "total_asset_quantity":
+        return f"Asset quantities add up to exactly {req['minimum_value']}"
+    if code == "asset_kind_count":
+        count = req["minimum_value"]
+        unit = "asset" if count == 1 else "different assets"
+        return f"Own exactly {count} {unit}"
+    if code == "whole_years_worked":
+        return (
+            f"Whole years on file equal {req['minimum_value']}. "
+            "Overlapping jobs count twice"
+        )
+    if code == "vowels_equal_jobs":
+        return "Vowels in the name equal the number of jobs"
+    if code == "letters_equal_assets":
+        return "Letters in the name equal the total number of assets"
     raise ValueError(f"Unknown requirement type: {code}")
 
 
@@ -170,6 +218,23 @@ def evaluate_requirement(req: dict, person: dict, today: date) -> tuple[bool, st
         return len(person["employment"]) == req["minimum_value"], label
     if code == "ended_job_count":
         return len(_finished_jobs(person["employment"])) == req["minimum_value"], label
+    if code == "name_vowel_count":
+        return _vowel_count(person["full_name"]) == req["minimum_value"], label
+    if code == "name_letter_count":
+        return len(_letters(person["full_name"])) == req["minimum_value"], label
+    if code == "name_consonant_count":
+        return _consonant_count(person["full_name"]) == req["minimum_value"], label
+    if code == "total_asset_quantity":
+        return _total_assets(person) == req["minimum_value"], label
+    if code == "asset_kind_count":
+        return _asset_kinds(person) == req["minimum_value"], label
+    if code == "whole_years_worked":
+        whole = int(years_experience(person["employment"], today))
+        return whole == req["minimum_value"], label
+    if code == "vowels_equal_jobs":
+        return _vowel_count(person["full_name"]) == len(person["employment"]), label
+    if code == "letters_equal_assets":
+        return len(_letters(person["full_name"])) == _total_assets(person), label
     raise ValueError(f"Unknown requirement type: {code}")
 
 

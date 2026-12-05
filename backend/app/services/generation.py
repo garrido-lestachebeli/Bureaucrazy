@@ -25,8 +25,18 @@ ODD_CODES = (
     "job_count",
     "ended_job_count",
 )
+MATH_CODES = (
+    "name_vowel_count",
+    "name_letter_count",
+    "name_consonant_count",
+    "total_asset_quantity",
+    "asset_kind_count",
+    "whole_years_worked",
+    "vowels_equal_jobs",
+    "letters_equal_assets",
+)
 CODES = SIMPLE_CODES + CONDITIONAL_CODES
-ALL_CODES = CODES + ODD_CODES
+ALL_CODES = CODES + ODD_CODES + MATH_CODES
 MONTHS = (
     "January",
     "February",
@@ -47,7 +57,9 @@ def codes_for_day(day: int) -> tuple:
     """Later days stop posting plain rules and ask for stranger checks."""
     if day <= 1:
         return CODES
-    return CONDITIONAL_CODES + ODD_CODES
+    if day <= 3:
+        return CONDITIONAL_CODES + ODD_CODES
+    return ODD_CODES + MATH_CODES
 
 
 def blank_spec(code: str, organization_id, role_id) -> dict:
@@ -64,7 +76,7 @@ def blank_spec(code: str, organization_id, role_id) -> dict:
 
 
 def rule_key(spec: dict) -> tuple:
-    counted = spec["code"] in ODD_CODES
+    counted = spec["code"] in ODD_CODES + MATH_CODES
     return (
         spec["code"],
         spec.get("organization_id"),
@@ -123,6 +135,20 @@ def fill_spec(spec: dict, catalog: dict, rng) -> dict:
         spec["minimum_value"] = rng.choice((0, 1, 2, 3))
     elif code in {"job_count", "ended_job_count"}:
         spec["minimum_value"] = rng.choice((0, 1, 2, 3))
+    elif code == "name_vowel_count":
+        spec["minimum_value"] = rng.choice((2, 3, 4, 5, 6, 7))
+    elif code == "name_letter_count":
+        spec["minimum_value"] = rng.choice((8, 10, 11, 12, 13, 14, 15))
+    elif code == "name_consonant_count":
+        spec["minimum_value"] = rng.choice((4, 5, 6, 7, 8, 9, 10))
+    elif code == "total_asset_quantity":
+        spec["minimum_value"] = rng.choice((0, 1, 2, 3, 4, 5, 6, 8, 10))
+    elif code == "asset_kind_count":
+        spec["minimum_value"] = rng.choice((0, 1, 2, 3, 4))
+    elif code == "whole_years_worked":
+        spec["minimum_value"] = rng.choice((0, 1, 3, 5, 8, 10, 15))
+    elif code in {"vowels_equal_jobs", "letters_equal_assets"}:
+        pass
     else:
         raise ValueError(f"Unknown requirement type: {code}")
     return spec
